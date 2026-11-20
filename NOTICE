@@ -1,0 +1,16 @@
+SkillHub
+Copyright 2026 iFlytek Co., Ltd.
+
+This product is licensed under the Apache License, Version 2.0.
+The full license text is available in LICENSE and LICENSES/Apache-2.0.txt.
+
+This product includes third-party open source software. The components,
+their versions, licenses and upstream locations are documented in
+THIRD-PARTY-NOTICES.md. Some of those components are distributed under
+licenses that require attribution or additional compliance material
+(for example, hibernate-core is licensed under LGPL-2.1-or-later and is
+distributed as an unmodified, separately replaceable jar inside the
+application artifact); see THIRD-PARTY-NOTICES.md for details and for
+instructions on how to obtain the corresponding source code.
+
+SkillHub project home: https://github.com/iflytek/skillhub
