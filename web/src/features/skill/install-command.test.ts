@@ -50,15 +50,17 @@ describe('install-command', () => {
 
   it('uses the plain slug for the global namespace', () => {
     expect(buildInstallTarget('global', 'my-skill')).toBe('my-skill')
+    // 命令格式已按 84f07c17 变更为 `npx @uniontech/skills add <完整技能 URL>`，
+    // 旧断言（clawhub --registry）已过期。
     expect(buildInstallCommand('global', 'my-skill', 'https://skill.xfyun.cn')).toBe(
-      'npx clawhub install my-skill --registry https://skill.xfyun.cn',
+      'npx @uniontech/skills add https://skill.xfyun.cn/space/global/my-skill',
     )
   })
 
   it('prefixes non-global namespaces in the install target', () => {
     expect(buildInstallTarget('team-alpha', 'my-skill')).toBe('team-alpha--my-skill')
     expect(buildInstallCommand('team-alpha', 'my-skill', 'https://skill.xfyun.cn')).toBe(
-      'npx clawhub install team-alpha--my-skill --registry https://skill.xfyun.cn',
+      'npx @uniontech/skills add https://skill.xfyun.cn/space/team-alpha/my-skill',
     )
   })
 

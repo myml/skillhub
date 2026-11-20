@@ -9,9 +9,13 @@ describe('formatLocalDateTime', () => {
   })
 
   it('passes timezone-qualified timestamps through to Date parsing', () => {
-    const spy = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(() => ({
-      format: () => 'formatted-zoned',
-    } as Intl.DateTimeFormat))
+    // 必须用可构造的函数（不能用箭头函数）：被测代码以 `new Intl.DateTimeFormat(...)` 调用，
+    // Vitest 4 会按构造器语义调用 mock 实现，箭头函数会抛 "is not a constructor"。
+    const spy = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function () {
+      return {
+        format: () => 'formatted-zoned',
+      } as unknown as Intl.DateTimeFormat
+    })
 
     expect(formatLocalDateTime('2026-03-16T10:20:30Z', 'en-US')).toBe('formatted-zoned')
 
@@ -21,20 +25,22 @@ describe('formatLocalDateTime', () => {
   })
 
   it('parses server local timestamps without forcing UTC conversion', () => {
-    const spy = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(() => ({
-      format: (value: Date | number) => {
-        const date = value instanceof Date ? value : new Date(value)
-        return JSON.stringify({
-          year: date.getFullYear(),
-          month: date.getMonth(),
-          day: date.getDate(),
-          hours: date.getHours(),
-          minutes: date.getMinutes(),
-          seconds: date.getSeconds(),
-          milliseconds: date.getMilliseconds(),
-        })
-      },
-    } as Intl.DateTimeFormat))
+    const spy = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function () {
+      return {
+        format: (value: Date | number) => {
+          const date = value instanceof Date ? value : new Date(value)
+          return JSON.stringify({
+            year: date.getFullYear(),
+            month: date.getMonth(),
+            day: date.getDate(),
+            hours: date.getHours(),
+            minutes: date.getMinutes(),
+            seconds: date.getSeconds(),
+            milliseconds: date.getMilliseconds(),
+          })
+        },
+      } as unknown as Intl.DateTimeFormat
+    })
 
     const formatted = formatLocalDateTime('2026-03-16T10:20:30.456', 'en-US')
     expect(JSON.parse(formatted)).toEqual({

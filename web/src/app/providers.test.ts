@@ -4,10 +4,18 @@ import { describe, expect, it, vi } from 'vitest'
 // and Toaster. It exports only the App component. We verify the export exists.
 
 vi.mock('@tanstack/react-query', () => ({
-  QueryClient: vi.fn().mockImplementation(() => ({})),
+  // 被测模块以 `new QueryClient(...)` 构造，Vitest 4 会以构造器语义调用 mock，
+  // 因此这里用 class 而不是返回箭头函数的 vi.fn()。
+  QueryClient: class {
+    constructor(_options?: unknown) {}
+  },
   QueryClientProvider: ({ children }: { children: unknown }) => children,
-  QueryCache: vi.fn().mockImplementation(() => ({})),
-  MutationCache: vi.fn().mockImplementation(() => ({})),
+  QueryCache: class {
+    constructor(_options?: unknown) {}
+  },
+  MutationCache: class {
+    constructor(_options?: unknown) {}
+  },
 }))
 
 vi.mock('@tanstack/react-router', () => ({
