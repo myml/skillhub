@@ -175,7 +175,7 @@ describe('SearchPage', () => {
     })
   })
 
-  it('preserves the active label when paging and when toggling starred-only', () => {
+  it('preserves the active label when paging and clears it when switching to starred-only', () => {
     renderToStaticMarkup(<SearchPage />)
 
     paginationProps[0]?.onPageChange(2)
@@ -195,10 +195,35 @@ describe('SearchPage', () => {
       to: '/search',
       search: {
         q: 'agent',
-        label: 'code-generation',
+        label: '',
         sort: 'downloads',
         page: 0,
         starredOnly: true,
+      },
+    })
+  })
+
+  it('keeps label filters visible in starred-only mode and switches back when a label is clicked', () => {
+    useSearchMock.mockReturnValue({
+      q: 'agent',
+      label: '',
+      sort: 'downloads',
+      page: 0,
+      starredOnly: true,
+    })
+
+    const html = renderToStaticMarkup(<SearchPage />)
+
+    expect(html).toContain('Code Generation')
+    findButton('Code Generation').onClick?.()
+    expect(navigateMock).toHaveBeenCalledWith({
+      to: '/search',
+      search: {
+        q: 'agent',
+        label: 'code-generation',
+        sort: 'downloads',
+        page: 0,
+        starredOnly: false,
       },
     })
   })
