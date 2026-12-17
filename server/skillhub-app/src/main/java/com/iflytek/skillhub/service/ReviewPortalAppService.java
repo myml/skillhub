@@ -5,6 +5,7 @@ import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.namespace.Namespace;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
+import com.iflytek.skillhub.domain.namespace.NamespaceType;
 import com.iflytek.skillhub.domain.review.ReviewService;
 import com.iflytek.skillhub.domain.review.ReviewTask;
 import com.iflytek.skillhub.domain.review.ReviewTaskRepository;
@@ -136,18 +137,51 @@ public class ReviewPortalAppService {
             }
             tasks = reviewTaskRepository.findByNamespaceIdAndStatus(namespaceId, reviewStatus, pageable);
         } else {
-            tasks = reviewTaskRepository.findByStatus(reviewStatus, pageable);
+            tasks = findVisibleReviews(reviewStatus, pageable, userId, namespaceRoles);
         }
 
-        List<ReviewTask> visibleItems = tasks.getContent().stream()
-                .filter(task -> canViewReview(task, userId, namespaceRoles))
-                .toList();
+        return new PageResponse<>(
+                governanceQueryRepository.getReviewTaskResponses(tasks.getContent()),
+                tasks.getTotalElements(),
+                tasks.getNumber(),
+                tasks.getSize()
+        );
+    }
 
-        return PageResponse.from(new PageImpl<>(
-                governanceQueryRepository.getReviewTaskResponses(visibleItems),
-                tasks.getPageable(),
-                visibleItems.size()
-        ));
+    /**
+     * Restricts the global review queue to tasks the caller may view before
+     * pagination, so totals and page contents reflect the same visibility scope.
+     */
+    private Page<ReviewTask> findVisibleReviews(ReviewTaskStatus reviewStatus,
+                                                Pageable pageable,
+                                                String userId,
+                                                Map<Long, NamespaceRole> namespaceRoles) {
+        if (isPlatformReviewer(platformRoles(userId))) {
+            return reviewTaskRepository.findByStatus(reviewStatus, pageable);
+        }
+        Set<Long> managedTeamNamespaceIds = managedTeamNamespaceIds(namespaceRoles);
+        if (managedTeamNamespaceIds.isEmpty()) {
+            return reviewTaskRepository.findBySubmittedByAndStatus(userId, reviewStatus, pageable);
+        }
+        return reviewTaskRepository.findVisibleByStatus(reviewStatus, userId, managedTeamNamespaceIds, pageable);
+    }
+
+    private boolean isPlatformReviewer(Set<String> platformRoles) {
+        return platformRoles.contains("SKILL_ADMIN") || platformRoles.contains("SUPER_ADMIN");
+    }
+
+    private Set<Long> managedTeamNamespaceIds(Map<Long, NamespaceRole> namespaceRoles) {
+        List<Long> managedIds = namespaceRoles.entrySet().stream()
+                .filter(entry -> entry.getValue() == NamespaceRole.OWNER || entry.getValue() == NamespaceRole.ADMIN)
+                .map(Map.Entry::getKey)
+                .toList();
+        if (managedIds.isEmpty()) {
+            return Set.of();
+        }
+        return namespaceRepository.findByIdIn(managedIds).stream()
+                .filter(namespace -> namespace.getType() != NamespaceType.GLOBAL)
+                .map(Namespace::getId)
+                .collect(java.util.stream.Collectors.toSet());
     }
 
     public PageResponse<ReviewTaskResponse> listPendingReviews(Long namespaceId,
@@ -215,18 +249,6 @@ public class ReviewPortalAppService {
             throw new DomainForbiddenException("review.no_permission");
         }
         return governanceQueryRepository.getReviewTaskResponse(task);
-    }
-
-    private boolean canViewReview(ReviewTask task, String userId, Map<Long, NamespaceRole> namespaceRoles) {
-        Namespace namespace = namespaceRepository.findById(task.getNamespaceId())
-                .orElseThrow(() -> new DomainNotFoundException("namespace.not_found", task.getNamespaceId()));
-        return reviewService.canViewReview(
-                task,
-                userId,
-                namespace.getType(),
-                namespaceRoles,
-                platformRoles(userId)
-        );
     }
 
     private Set<String> platformRoles(String userId) {

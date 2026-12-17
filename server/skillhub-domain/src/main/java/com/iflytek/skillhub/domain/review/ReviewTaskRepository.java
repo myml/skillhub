@@ -13,6 +13,8 @@ public interface ReviewTaskRepository {
     Optional<ReviewTask> findById(Long id);
     Optional<ReviewTask> findBySkillVersionIdAndStatus(Long skillVersionId, ReviewTaskStatus status);
     Page<ReviewTask> findByStatus(ReviewTaskStatus status, Pageable pageable);
+    Page<ReviewTask> findVisibleByStatus(ReviewTaskStatus status, String submittedBy,
+                                         Collection<Long> namespaceIds, Pageable pageable);
     Page<ReviewTask> findByNamespaceIdAndStatus(Long namespaceId, ReviewTaskStatus status, Pageable pageable);
     Page<ReviewTask> findBySubmittedByAndStatus(String submittedBy, ReviewTaskStatus status, Pageable pageable);
     void deleteBySkillVersionIdIn(Collection<Long> skillVersionIds);

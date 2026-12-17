@@ -468,6 +468,15 @@ class ScanTaskConsumerTest {
         }
 
         @Override
+        public org.springframework.data.domain.Page<ReviewTask> findVisibleByStatus(
+                ReviewTaskStatus status,
+                String submittedBy,
+                Collection<Long> namespaceIds,
+                org.springframework.data.domain.Pageable pageable) {
+            throw unsupported();
+        }
+
+        @Override
         public org.springframework.data.domain.Page<ReviewTask> findByNamespaceIdAndStatus(Long namespaceId,
                                                                                             ReviewTaskStatus status,
                                                                                             org.springframework.data.domain.Pageable pageable) {

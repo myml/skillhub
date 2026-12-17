@@ -24,6 +24,16 @@ public interface ReviewTaskJpaRepository extends JpaRepository<ReviewTask, Long>
 
     Page<ReviewTask> findByStatus(ReviewTaskStatus status, Pageable pageable);
 
+    @Query("""
+        SELECT t FROM ReviewTask t
+        WHERE t.status = :status
+          AND (t.submittedBy = :submittedBy OR t.namespaceId IN :namespaceIds)
+    """)
+    Page<ReviewTask> findVisibleByStatus(@Param("status") ReviewTaskStatus status,
+                                         @Param("submittedBy") String submittedBy,
+                                         @Param("namespaceIds") Collection<Long> namespaceIds,
+                                         Pageable pageable);
+
     Page<ReviewTask> findByNamespaceIdAndStatus(Long namespaceId, ReviewTaskStatus status, Pageable pageable);
 
     Page<ReviewTask> findBySubmittedByAndStatus(String submittedBy, ReviewTaskStatus status, Pageable pageable);
