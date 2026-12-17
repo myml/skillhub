@@ -35,14 +35,16 @@ import {
   useAdminSkillNamespaces,
   useAdminSkills,
   useDeleteSkills,
+  useHideSkills,
   useTransferCandidates,
   useTransferSkills,
+  useUnhideSkills,
 } from '@/features/admin/use-admin-skills'
 import type { AdminSkillBatchResult, AdminUser } from '@/api/types'
 
 /**
  * Administrator skill console: a platform-wide, filterable skill table with
- * batch ownership transfer and batch hard delete.
+ * batch ownership transfer, hide/unhide and hard delete.
  *
  * It is the only page that lists private, hidden and archived skills regardless
  * of the viewer's namespace memberships.
@@ -51,6 +53,7 @@ export function AdminSkillsPage() {
   const { t, i18n } = useTranslation()
   const { hasRole } = useAuth()
   const canDelete = hasRole('SUPER_ADMIN')
+  const canHide = hasRole('SUPER_ADMIN')
   const allValue = '__all__'
 
   const [searchInput, setSearchInput] = useState('')
@@ -81,8 +84,12 @@ export function AdminSkillsPage() {
   const { data: candidates } = useTransferCandidates(candidateSearch)
   const transferMutation = useTransferSkills()
   const deleteMutation = useDeleteSkills()
+  const hideMutation = useHideSkills()
+  const unhideMutation = useUnhideSkills()
 
   const formatDate = (value: string) => formatLocalDateTime(value, i18n.language)
+  const batchPending =
+    transferMutation.isPending || deleteMutation.isPending || hideMutation.isPending || unhideMutation.isPending
 
   useEffect(() => {
     setPage(0)
@@ -142,6 +149,14 @@ export function AdminSkillsPage() {
     const response = await deleteMutation.mutateAsync(Array.from(selected))
     setResult(response)
     setDeleteOpen(false)
+    setSelected(new Set())
+  }
+
+  const applyBatchVisibility = async (action: 'hide' | 'unhide') => {
+    const mutation = action === 'hide' ? hideMutation : unhideMutation
+    setResult(null)
+    const response = await mutation.mutateAsync(Array.from(selected))
+    setResult(response)
     setSelected(new Set())
   }
 
@@ -269,33 +284,19 @@ export function AdminSkillsPage() {
       {renderOutcome()}
 
       {selected.size > 0 ? (
-        <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
-          <p className="text-sm font-medium">
-            {t('adminSkills.selectedCount', { count: selected.size })}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={openTransfer}
-              disabled={transferMutation.isPending || deleteMutation.isPending}
-            >
-              {t('adminSkills.batchTransfer')}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setResult(null)
-                setDeleteOpen(true)
-              }}
-              disabled={!canDelete || transferMutation.isPending || deleteMutation.isPending}
-              title={canDelete ? undefined : t('adminSkills.deleteRequiresSuperAdmin')}
-            >
-              {t('adminSkills.batchDelete')}
-            </Button>
-          </div>
-        </Card>
+        <AdminSkillsBatchBar
+          count={selected.size}
+          canHide={canHide}
+          canDelete={canDelete}
+          pending={batchPending}
+          onHide={() => applyBatchVisibility('hide')}
+          onUnhide={() => applyBatchVisibility('unhide')}
+          onTransfer={openTransfer}
+          onDelete={() => {
+            setResult(null)
+            setDeleteOpen(true)
+          }}
+        />
       ) : null}
 
       {isLoading ? (
@@ -488,5 +489,68 @@ export function AdminSkillsPage() {
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+interface AdminSkillsBatchBarProps {
+  count: number
+  canHide: boolean
+  canDelete: boolean
+  pending: boolean
+  onHide: () => void
+  onUnhide: () => void
+  onTransfer: () => void
+  onDelete: () => void
+}
+
+/** Selection toolbar, kept separate so its actions can be rendered and tested directly. */
+export function AdminSkillsBatchBar({
+  count,
+  canHide,
+  canDelete,
+  pending,
+  onHide,
+  onUnhide,
+  onTransfer,
+  onDelete,
+}: AdminSkillsBatchBarProps) {
+  const { t } = useTranslation()
+
+  return (
+    <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+      <p className="text-sm font-medium">{t('adminSkills.selectedCount', { count })}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onHide}
+          disabled={!canHide || pending}
+          title={canHide ? undefined : t('adminSkills.hideRequiresSuperAdmin')}
+        >
+          {t('adminSkills.batchHide')}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onUnhide}
+          disabled={!canHide || pending}
+          title={canHide ? undefined : t('adminSkills.hideRequiresSuperAdmin')}
+        >
+          {t('adminSkills.batchUnhide')}
+        </Button>
+        <Button variant="outline" size="sm" onClick={onTransfer} disabled={pending}>
+          {t('adminSkills.batchTransfer')}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onDelete}
+          disabled={!canDelete || pending}
+          title={canDelete ? undefined : t('adminSkills.deleteRequiresSuperAdmin')}
+        >
+          {t('adminSkills.batchDelete')}
+        </Button>
+      </div>
+    </Card>
   )
 }
