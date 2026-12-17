@@ -122,7 +122,8 @@ export function SearchPage() {
 
   const handleLabelToggle = (label: string) => {
     const nextLabel = selectedLabel === label ? '' : label
-    navigate({ to: '/search', search: { q, label: nextLabel, sort, page: 0, starredOnly } })
+    // Label filtering and the starred-only view are mutually exclusive modes.
+    navigate({ to: '/search', search: { q, label: nextLabel, sort, page: 0, starredOnly: false } })
   }
 
   const handleStarredToggle = () => {
@@ -136,7 +137,7 @@ export function SearchPage() {
       return
     }
 
-    navigate({ to: '/search', search: { q, label: selectedLabel, sort, page: 0, starredOnly: !starredOnly } })
+    navigate({ to: '/search', search: { q, label: '', sort, page: 0, starredOnly: !starredOnly } })
   }
 
   const handleSkillClick = (namespace: string, slug: string) => {
@@ -224,7 +225,7 @@ export function SearchPage() {
           >
             {t('search.filterStarred')}
           </Button>
-          {!starredOnly && labels?.map((label) => (
+          {labels?.map((label) => (
             <Button
               key={label.slug}
               variant={selectedLabel === label.slug ? 'default' : 'outline'}

@@ -109,6 +109,34 @@ describe('AdminLabelsPage', () => {
     expect(html).toContain('adminLabels.deleteAction')
   })
 
+  it('keeps the API order for labels with the same sortOrder', () => {
+    useAdminLabelDefinitionsMock.mockReturnValue({
+      data: [
+        {
+          slug: 'beta',
+          type: 'RECOMMENDED',
+          visibleInFilter: true,
+          sortOrder: 0,
+          translations: [{ locale: 'en', displayName: 'Beta' }],
+          createdAt: '2026-03-20T00:00:00Z',
+        },
+        {
+          slug: 'alpha',
+          type: 'RECOMMENDED',
+          visibleInFilter: true,
+          sortOrder: 0,
+          translations: [{ locale: 'en', displayName: 'Alpha' }],
+          createdAt: '2026-03-21T00:00:00Z',
+        },
+      ],
+      isLoading: false,
+    })
+
+    const html = renderToStaticMarkup(<AdminLabelsPage />)
+
+    expect(html.indexOf('beta')).toBeLessThan(html.indexOf('alpha'))
+  })
+
   it('normalizes slugs and locales before submission', () => {
     const normalized = normalizeLabelFormState({
       slug: ' Code-Generation ',

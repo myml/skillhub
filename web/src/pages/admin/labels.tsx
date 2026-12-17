@@ -129,12 +129,11 @@ export function AdminLabelsPage() {
   const [pendingDelete, setPendingDelete] = useState<LabelDefinition | null>(null)
   const [form, setForm] = useState<LabelFormState>(toFormState())
 
-  const sortedDefinitions: LabelDefinition[] = [...(definitions ?? [])].sort((a: LabelDefinition, b: LabelDefinition) => {
-    if (a.sortOrder !== b.sortOrder) {
-      return a.sortOrder - b.sortOrder
-    }
-    return a.slug.localeCompare(b.slug)
-  })
+  // The API already returns labels ordered by sortOrder, then id. Keep that order for equal
+  // sortOrder values so this table matches the order shown by the public search filter.
+  const sortedDefinitions: LabelDefinition[] = [...(definitions ?? [])].sort(
+    (a: LabelDefinition, b: LabelDefinition) => a.sortOrder - b.sortOrder,
+  )
 
   useEffect(() => {
     if (!dialogOpen) {
