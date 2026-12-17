@@ -1,12 +1,16 @@
 name: Publish Deepin Images
 
 # Pushes to the `deepin` branch build and push the two application images to
-# GHCR. Registry credentials are not needed: the workflow uses the built-in
+# GHCR under the moving `deepin` tag. Pushing a version tag builds the same
+# images under that tag, so a release can be deployed by its version.
+# Registry credentials are not needed: the workflow uses the built-in
 # GITHUB_TOKEN. The scanner image is not part of this workflow; see
 # .github/workflows/publish-images.yml for the release pipeline.
 on:
   push:
     branches: [deepin]
+    tags:
+      - 'v*-deepin'
   workflow_dispatch:
 
 concurrency:
@@ -61,10 +65,12 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
-          # The moving `deepin` tag is what the deployment follows. Add
+          # The moving `deepin` tag is what the deployment follows; a version
+          # tag is an immutable release image with the tag's name. Add
           # `type=sha,format=short,prefix=deepin-` here for a per-commit tag.
           tags: |
-            type=raw,value=deepin
+            type=raw,value=deepin,enable=${{ github.ref_type == 'branch' }}
+            type=ref,event=tag
 
       # If the `apk add` step of the server image ever fails with
       # "v2 database format error" or stalls, add `network: host` below: the
