@@ -221,6 +221,7 @@ class ReviewPortalControllerTest {
     @Test
     void listReviews_appliesRequestedTimeSortDirection() throws Exception {
         stubNamespaceRoles("admin", List.of());
+        given(rbacService.getUserRoleCodes("admin")).willReturn(Set.of("SKILL_ADMIN"));
         PageRequest pageable = PageRequest.of(
                 1,
                 5,
@@ -242,6 +243,102 @@ class ReviewPortalControllerTest {
                 .andExpect(jsonPath("$.code").value(0));
 
         verify(reviewTaskRepository).findByStatus(ReviewTaskStatus.APPROVED, pageable);
+    }
+
+    @Test
+    void listReviews_scopesPaginationToManagedNamespacesForNamespaceAdmin() throws Exception {
+        ReviewTask task = createReviewTask(1L, 20L, "user-1");
+        setField(task, "status", ReviewTaskStatus.APPROVED);
+        setField(task, "reviewedBy", "ns-admin");
+        Namespace team = createNamespace(20L, "team-a");
+        PageRequest pageable = PageRequest.of(
+                0,
+                20,
+                Sort.by(
+                        new Sort.Order(Sort.Direction.DESC, "reviewedAt"),
+                        new Sort.Order(Sort.Direction.DESC, "id")
+                )
+        );
+        ReviewTaskResponse response = new ReviewTaskResponse(
+                task.getId(),
+                task.getSkillVersionId(),
+                "team-a",
+                "skill-a",
+                "1.0.0",
+                task.getStatus().name(),
+                task.getSubmittedBy(),
+                "Submitter",
+                task.getReviewedBy(),
+                null,
+                task.getReviewComment(),
+                task.getSubmittedAt(),
+                task.getReviewedAt()
+        );
+        stubNamespaceRoles("ns-admin", List.of(new NamespaceMember(20L, "ns-admin", NamespaceRole.ADMIN)));
+        given(rbacService.getUserRoleCodes("ns-admin")).willReturn(Set.of());
+        given(namespaceRepository.findByIdIn(List.of(20L))).willReturn(List.of(team));
+        given(reviewTaskRepository.findVisibleByStatus(
+                ReviewTaskStatus.APPROVED, "ns-admin", Set.of(20L), pageable))
+                .willReturn(new PageImpl<>(List.of(task), pageable, 25));
+        given(governanceQueryRepository.getReviewTaskResponses(List.of(task)))
+                .willReturn(List.of(response));
+
+        mockMvc.perform(get("/api/v1/reviews")
+                        .param("status", "APPROVED")
+                        .with(auth("ns-admin")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(25))
+                .andExpect(jsonPath("$.data.items[0].id").value(1L));
+
+        verify(reviewTaskRepository).findVisibleByStatus(
+                ReviewTaskStatus.APPROVED, "ns-admin", Set.of(20L), pageable);
+        verify(reviewTaskRepository, never())
+                .findByStatus(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void listReviews_usesRepositoryTotalForPagination() throws Exception {
+        ReviewTask task = createReviewTask(1L, 20L, "user-1");
+        setField(task, "status", ReviewTaskStatus.APPROVED);
+        setField(task, "reviewedBy", "admin");
+        PageRequest pageable = PageRequest.of(
+                0,
+                20,
+                Sort.by(
+                        new Sort.Order(Sort.Direction.DESC, "reviewedAt"),
+                        new Sort.Order(Sort.Direction.DESC, "id")
+                )
+        );
+        ReviewTaskResponse response = new ReviewTaskResponse(
+                task.getId(),
+                task.getSkillVersionId(),
+                "team-a",
+                "skill-a",
+                "1.0.0",
+                task.getStatus().name(),
+                task.getSubmittedBy(),
+                "Submitter",
+                task.getReviewedBy(),
+                null,
+                task.getReviewComment(),
+                task.getSubmittedAt(),
+                task.getReviewedAt()
+        );
+        stubNamespaceRoles("admin", List.of());
+        given(rbacService.getUserRoleCodes("admin")).willReturn(Set.of("SKILL_ADMIN"));
+        given(reviewTaskRepository.findByStatus(ReviewTaskStatus.APPROVED, pageable))
+                .willReturn(new PageImpl<>(List.of(task), pageable, 45));
+        given(governanceQueryRepository.getReviewTaskResponses(List.of(task)))
+                .willReturn(List.of(response));
+
+        mockMvc.perform(get("/api/v1/reviews")
+                        .param("status", "APPROVED")
+                        .with(auth("admin")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(45))
+                .andExpect(jsonPath("$.data.page").value(0))
+                .andExpect(jsonPath("$.data.size").value(20))
+                .andExpect(jsonPath("$.data.items[0].id").value(1L));
     }
 
     @Test
