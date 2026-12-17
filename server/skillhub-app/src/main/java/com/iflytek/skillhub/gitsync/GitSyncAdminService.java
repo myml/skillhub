@@ -216,6 +216,13 @@ public class GitSyncAdminService {
                 existing.lastSyncMessage()
         );
         store.update(updated);
+        if (!existing.namespaceSlug().equals(validated.namespaceSlug())) {
+            // Imports are remembered per directory with the skill they produced.
+            // Without this reset the unchanged fingerprints would keep the old
+            // skill associated and the next sync would skip every directory,
+            // leaving the new namespace empty.
+            store.resetItemsForReimport(id);
+        }
         recordAudit("GIT_SOURCE_UPDATE", actorId, id, auditContext,
                 detailOf(updated, credentialChange(existing, updated)));
         return toResponse(requireSource(id), countImported(id));

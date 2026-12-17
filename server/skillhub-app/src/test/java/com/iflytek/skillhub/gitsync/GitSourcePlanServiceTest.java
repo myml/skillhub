@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -143,6 +144,33 @@ class GitSourcePlanServiceTest {
         assertEquals(1, plan.count(GitImportPlanItem.ChangeType.REMOVED));
         assertEquals(1, plan.count(GitImportPlanItem.ChangeType.CHANGED));
         assertEquals(1, plan.count(GitImportPlanItem.ChangeType.UNCHANGED));
+    }
+
+    @Test
+    void previewReimportsADirectoryWhoseSkillStillLivesInAnotherNamespace() {
+        givenTree(blob("skills/pdf/SKILL.md", "s1"));
+        String pdfSha = GitSkillDiscovery.treeSha("skills/pdf", List.of(blob("skills/pdf/SKILL.md", "s1")));
+        given(store.findItems(7L)).willReturn(List.of(
+                new GitSourceItemRecord(1L, 7L, "skills/pdf", "PDF Helper", pdfSha, COMMIT, 42L,
+                        GitSourceItemRecord.STATE_IMPORTED, NOW, NOW)));
+        given(store.findItemPathsImportedIntoOtherNamespace(7L)).willReturn(Set.of("skills/pdf"));
+
+        GitImportPlan plan = service.plan(source(""));
+
+        assertEquals(GitImportPlanItem.ChangeType.CHANGED, item(plan, "skills/pdf").changeType());
+    }
+
+    @Test
+    void planRetriesADirectoryThatCameBackAfterBeingRemoved() {
+        givenTree(blob("skills/pdf/SKILL.md", "s1"));
+        String pdfSha = GitSkillDiscovery.treeSha("skills/pdf", List.of(blob("skills/pdf/SKILL.md", "s1")));
+        given(store.findItems(7L)).willReturn(List.of(
+                new GitSourceItemRecord(1L, 7L, "skills/pdf", "PDF Helper", pdfSha, COMMIT, 42L,
+                        GitSourceItemRecord.STATE_REMOVED, NOW, NOW)));
+
+        GitImportPlan plan = service.plan(source(""));
+
+        assertEquals(GitImportPlanItem.ChangeType.CHANGED, item(plan, "skills/pdf").changeType());
     }
 
     @Test

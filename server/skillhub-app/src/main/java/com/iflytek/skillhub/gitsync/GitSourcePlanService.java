@@ -116,6 +116,12 @@ public class GitSourcePlanService {
 
         List<GitImportPlanItem> items = new ArrayList<>();
         Set<String> seenPaths = new HashSet<>();
+        // A namespace edit resets the item rows, but rows written before that fix
+        // (or changed outside the API) are caught here so the dry-run and the
+        // sync agree on what has to be imported into the current target.
+        Set<String> importedElsewhere = scan.previousItems().isEmpty()
+                ? Set.of()
+                : store.findItemPathsImportedIntoOtherNamespace(source.id());
         for (DiscoveredSkill skill : scan.skills()) {
             seenPaths.add(skill.itemPath());
             GitSourceItemRecord previous = scan.previousItems().get(skill.itemPath());
@@ -125,7 +131,7 @@ public class GitSourcePlanService {
                     skill.itemPath(),
                     displayName(document, skill),
                     skill.treeSha(),
-                    classify(previous, skill),
+                    classify(previous, skill, importedElsewhere.contains(skill.itemPath())),
                     previous == null ? null : previous.treeSha(),
                     previous == null ? null : previous.skillId(),
                     selection.selected().size(),
@@ -167,13 +173,20 @@ public class GitSourcePlanService {
         );
     }
 
-    private static GitImportPlanItem.ChangeType classify(GitSourceItemRecord previous, DiscoveredSkill skill) {
+    private static GitImportPlanItem.ChangeType classify(GitSourceItemRecord previous,
+                                                         DiscoveredSkill skill,
+                                                         boolean importedIntoOtherNamespace) {
         if (previous == null) {
             return GitImportPlanItem.ChangeType.ADDED;
         }
-        // A directory that failed to import — or was never associated with a skill —
-        // is retried even though its fingerprint has not moved.
-        if (GitSourceItemRecord.STATE_ERROR.equals(previous.state()) || previous.skillId() == null) {
+        // A directory that failed to import, was never associated with a skill, or
+        // came back after being removed is imported again even though its
+        // fingerprint has not moved. The same goes for one whose skill was
+        // imported into a namespace other than the current target.
+        if (importedIntoOtherNamespace
+                || GitSourceItemRecord.STATE_ERROR.equals(previous.state())
+                || GitSourceItemRecord.STATE_REMOVED.equals(previous.state())
+                || previous.skillId() == null) {
             return GitImportPlanItem.ChangeType.CHANGED;
         }
         return previous.treeSha().equals(skill.treeSha())

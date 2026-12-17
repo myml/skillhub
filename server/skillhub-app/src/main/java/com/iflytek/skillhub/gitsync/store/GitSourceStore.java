@@ -7,9 +7,11 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -236,6 +238,49 @@ public class GitSourceStore {
                 ITEM_MAPPER,
                 sourceId
         );
+    }
+
+    /**
+     * Makes every directory imported for a source eligible for import again.
+     *
+     * <p>Change detection is content-based (the directory's tree fingerprint), so
+     * a source whose target namespace changed would otherwise keep reporting all
+     * its directories as UNCHANGED and never import them into the new namespace.
+     * Directories already removed from the repository keep that state.
+     */
+    public void resetItemsForReimport(Long sourceId) {
+        jdbcTemplate.update(
+                """
+                UPDATE git_source_item
+                SET skill_id = NULL, state = 'PENDING', last_synced_at = NULL,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE source_id = ? AND state <> 'REMOVED'
+                """,
+                sourceId
+        );
+    }
+
+    /**
+     * Directories whose imported skill still lives in a namespace other than the
+     * source's current target.
+     *
+     * <p>Used by the import plan (including the dry-run) so a source that was
+     * moved before the item rows were reset still previews and imports those
+     * directories again instead of reporting them as unchanged.
+     */
+    public Set<String> findItemPathsImportedIntoOtherNamespace(Long sourceId) {
+        return new HashSet<>(jdbcTemplate.queryForList(
+                """
+                SELECT i.item_path
+                FROM git_source_item i
+                JOIN git_source gs ON gs.id = i.source_id
+                JOIN namespace n ON n.slug = gs.namespace_slug
+                JOIN skill s ON s.id = i.skill_id
+                WHERE i.source_id = ? AND s.namespace_id <> n.id
+                """,
+                String.class,
+                sourceId
+        ));
     }
 
     /**

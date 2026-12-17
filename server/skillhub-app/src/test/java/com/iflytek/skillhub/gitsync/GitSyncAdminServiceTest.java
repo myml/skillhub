@@ -237,6 +237,27 @@ class GitSyncAdminServiceTest {
         verify(store).update(updated.capture());
         assertEquals("team-a", updated.getValue().namespaceSlug());
         assertEquals(SkillVisibility.NAMESPACE_ONLY, updated.getValue().defaultVisibility());
+        // The imported directories are tied to the old namespace's skills; they
+        // have to be imported again into the new namespace on the next sync.
+        verify(store).resetItemsForReimport(5L);
+    }
+
+    @Test
+    void editingASourceWithoutChangingItsNamespaceKeepsTheImportAssociations() {
+        GitSourceRecord existing = new GitSourceRecord(5L, "https://github.com/owner/repo", "owner/repo",
+                "main", "", "global", null, "admin-1", 60, true, SkillVisibility.PUBLIC,
+                "admin-1", NOW, NOW, null, null, null, null);
+        given(store.findById(5L)).willReturn(Optional.of(existing));
+        givenNamespaceExists("global");
+        given(store.findByLocation(any(), any(), any())).willReturn(Optional.of(existing));
+
+        service.update(5L, new GitSourceCreateRequest("https://github.com/owner/repo", null, null,
+                "global", null, 30, true), "admin-1", true, null);
+
+        ArgumentCaptor<GitSourceRecord> updated = ArgumentCaptor.forClass(GitSourceRecord.class);
+        verify(store).update(updated.capture());
+        assertEquals(30, updated.getValue().syncIntervalMinutes());
+        verify(store, never()).resetItemsForReimport(any());
     }
 
 
