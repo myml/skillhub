@@ -69,10 +69,12 @@ vi.mock('@/features/admin/use-admin-skills', () => ({
   useTransferCandidates: () => ({ data: [] }),
   useTransferSkills: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDeleteSkills: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useHideSkills: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUnhideSkills: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 
 import { renderToStaticMarkup } from 'react-dom/server'
-import { AdminSkillsPage } from './skills'
+import { AdminSkillsBatchBar, AdminSkillsPage } from './skills'
 
 const row = {
   id: 7,
@@ -129,6 +131,26 @@ describe('AdminSkillsPage', () => {
 
     const html = renderToStaticMarkup(<AdminSkillsPage />)
     expect(html).not.toContain('adminSkills.selectedCount')
+  })
+
+  it('renders batch hide, unhide, transfer and delete controls when rows are selected', () => {
+    const html = renderToStaticMarkup(
+      <AdminSkillsBatchBar
+        count={2}
+        canHide
+        canDelete
+        pending={false}
+        onHide={vi.fn()}
+        onUnhide={vi.fn()}
+        onTransfer={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    )
+    expect(html).toContain('adminSkills.selectedCount')
+    expect(html).toContain('adminSkills.batchHide')
+    expect(html).toContain('adminSkills.batchUnhide')
+    expect(html).toContain('adminSkills.batchTransfer')
+    expect(html).toContain('adminSkills.batchDelete')
   })
 
   it('renders the transfer and delete dialogs for a super admin', () => {

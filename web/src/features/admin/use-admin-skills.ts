@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { adminApi, namespaceApi } from '@/api/client'
 import type { AdminSkillBatchResult, AdminSkillRow, AdminUser, Namespace } from '@/api/types'
+import { runAdminSkillBatch } from './run-admin-skill-batch'
 
 /**
  * Administrator skill-console hooks: filtered platform-wide listing, batch
- * ownership transfer and batch hard delete.
+ * ownership transfer, moderation visibility changes and hard delete.
  */
 export interface AdminSkillsParams {
   keyword?: string
@@ -56,6 +57,30 @@ export function useTransferSkills() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'skills'] })
       queryClient.invalidateQueries({ queryKey: ['mySkills'] })
+    },
+  })
+}
+
+export function useHideSkills() {
+  const queryClient = useQueryClient()
+  return useMutation<AdminSkillBatchResult, Error, number[]>({
+    mutationFn: (skillIds) => runAdminSkillBatch(skillIds, (skillId) => adminApi.hideSkill(skillId)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'skills'] })
+      queryClient.invalidateQueries({ queryKey: ['search'] })
+      queryClient.invalidateQueries({ queryKey: ['skills'] })
+    },
+  })
+}
+
+export function useUnhideSkills() {
+  const queryClient = useQueryClient()
+  return useMutation<AdminSkillBatchResult, Error, number[]>({
+    mutationFn: (skillIds) => runAdminSkillBatch(skillIds, (skillId) => adminApi.unhideSkill(skillId)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'skills'] })
+      queryClient.invalidateQueries({ queryKey: ['search'] })
+      queryClient.invalidateQueries({ queryKey: ['skills'] })
     },
   })
 }
